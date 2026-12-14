@@ -2,7 +2,7 @@
 """
 UI Spotlight 标注工具 (跨平台: macOS / Windows / Linux)
 纯依赖 Pillow，支持从本地文件或直接从系统剪贴板读取图片。
-接收归一化坐标 [ymin, xmin, ymax, xmax]，在图上绘制聚光灯与红框并自动弹出预览。
+接收归一化坐标 [ymin, xmin, ymax, xmax]，在图上绘制聚光灯与红框并保存到指定输出路径。
 """
 
 import argparse
@@ -30,7 +30,6 @@ def annotate_image(
     use_clipboard: bool = False,
     box: list[float] = None,
     output_path: str = None,
-    auto_open: bool = True
 ):
     base_img = load_source_image(image_path, use_clipboard)
     width, height = base_img.size
@@ -63,33 +62,25 @@ def annotate_image(
 
     result_img = annotated.convert("RGB")
 
-    # 可选保存（仅当用户显式指定 --output 时写入文件）
-    if output_path:
-        out_file = Path(output_path).expanduser().resolve()
-        out_file.parent.mkdir(parents=True, exist_ok=True)
-        result_img.save(out_file)
-        print(f"标注已保存至: {out_file}")
-
-    # 3. 纯内存原生跨平台弹出预览
-    if auto_open:
-        result_img.show(title="UI Spotlight")
-        print("已通过系统默认查看器弹出标注图。")
+    # 保存标注结果到指定路径
+    out_file = Path(output_path).expanduser().resolve()
+    out_file.parent.mkdir(parents=True, exist_ok=True)
+    result_img.save(out_file)
+    print(f"标注已保存至: {out_file}")
 
 def main():
     parser = argparse.ArgumentParser(description="UI Spotlight 跨平台标注工具")
     parser.add_argument("--image", default=None, help="待标注的原图路径（若不提供，默认从剪贴板读取）")
     parser.add_argument("--clipboard", action="store_true", help="强制从系统剪贴板读取图片")
     parser.add_argument("--box", nargs=4, type=float, required=True, help="归一化坐标: ymin xmin ymax xmax (范围 0 到 1000)")
-    parser.add_argument("--output", default="", help="可选保存路径（不指定则纯内存预览不落盘）")
-    parser.add_argument("--no-open", action="store_true", help="不自动弹出打开图片")
+    parser.add_argument("--output", required=True, help="标注结果输出路径（支持 ~ 展开，如 ~/Desktop/ui_spotlight_xxx.png）")
 
     args = parser.parse_args()
     annotate_image(
         image_path=args.image,
         use_clipboard=args.clipboard or (args.image is None),
         box=args.box,
-        output_path=args.output or None,
-        auto_open=not args.no_open
+        output_path=args.output,
     )
 
 if __name__ == "__main__":
