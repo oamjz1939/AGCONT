@@ -15,6 +15,13 @@ from typing import List
 
 sys.dont_write_bytecode = True
 
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        try:
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+
 # ==============================================================================
 # 用户配置区（如需修改默认分段字数，请直接编辑此处）
 # ==============================================================================
@@ -194,6 +201,36 @@ def split_text_into_chunks(
     return final_chunks if final_chunks else [clean_text]
 
 
+def resolve_output_path(raw_output: str) -> Path:
+    """规范化输出文件路径，若同名文件已存在则自动顺延 _new 后缀，避免覆盖。"""
+    raw_path = Path(raw_output).expanduser()
+    if raw_path.exists() and raw_path.is_dir():
+        raise ValueError(f"Output path must be a file path, not a directory: {raw_path.resolve()}")
+
+    parent = raw_path.parent.resolve()
+    raw_name = raw_path.name
+    suffix = Path(raw_name).suffix
+    stem = raw_name[: -len(suffix)] if suffix else raw_name
+    stem = re.sub(r'[\x00-\x1f\\/:*?"<>|]', "_", stem).strip(" .")
+    if not stem:
+        stem = "cleaned_output"
+
+    base_dest = parent / f"{stem}{suffix}"
+    if not base_dest.exists():
+        return base_dest
+
+    candidate = parent / f"{stem}_new{suffix}"
+    if not candidate.exists():
+        return candidate
+
+    counter = 2
+    while True:
+        candidate = parent / f"{stem}_new_{counter}{suffix}"
+        if not candidate.exists():
+            return candidate
+        counter += 1
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Clean and segment text for TTS.")
     parser.add_argument(
@@ -247,7 +284,11 @@ def main() -> int:
     sep = "\n\n" if args.blank_line else "\n"
     output_text = sep.join(chunks)
 
-    output_path = Path(args.output).expanduser().resolve()
+    try:
+        output_path = resolve_output_path(args.output)
+    except ValueError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
     try:
         output_path.parent.mkdir(parents=True, exist_ok=True)
         output_path.write_text(output_text, encoding="utf-8")

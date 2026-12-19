@@ -17,6 +17,13 @@ from typing import List, Tuple
 
 sys.dont_write_bytecode = True
 
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        try:
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+
 # 确保可导入同目录下的 clean_text 模块
 SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
@@ -68,9 +75,13 @@ def format_duration(seconds: float) -> str:
 
 def resolve_output_path(raw_output: str) -> Path:
     """规范化目标 MP3 路径，若同名文件已存在则自动顺延 _new 后缀，避免覆盖。"""
-    target = Path(raw_output).expanduser().resolve()
-    parent = target.parent
-    stem = target.stem if target.suffix.lower() == ".mp3" else target.name
+    raw_path = Path(raw_output).expanduser()
+    if raw_path.exists() and raw_path.is_dir():
+        raise ValueError(f"Output path must be a file path, not a directory: {raw_path.resolve()}")
+
+    parent = raw_path.parent.resolve()
+    raw_name = raw_path.name
+    stem = raw_name[:-4] if raw_name.lower().endswith(".mp3") else raw_name
     stem = re.sub(r'[\x00-\x1f\\/:*?"<>|]', "_", stem).strip(" .")
     if not stem:
         stem = "audio_output"
@@ -281,7 +292,11 @@ def main() -> int:
         print("ERROR: Content is empty after cleaning.", file=sys.stderr)
         return 1
 
-    output_path = resolve_output_path(args.output)
+    try:
+        output_path = resolve_output_path(args.output)
+    except ValueError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
 
     try:
         success, duration_sec, error_msg = asyncio.run(
