@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "侧栏与留白紧凑",
+    "description": "压缩侧栏列表和页面留白。在 Plugins 中打开本插件，在 Settings 标签页切换紧凑间距并设置 80% 到 120% 的整体缩放。字号仍由 Settings > Appearance 控制。关闭本插件会移除全部调整。"
+  }
+}

@@ -1,0 +1,3 @@
+- insert:
+    - id: compact-ui
+      name: '@local/dsh-compact-ui'
