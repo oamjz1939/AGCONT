@@ -41,8 +41,15 @@ window.__ModuleLoader__.load({
     const spacingScope = `${scope}[data-dsh-compact-spacing="on"]`;
     const sidebarRoot = `${spacingScope} [class*="_root"]:not([class*="_collapsed"]):has(> [class*="_newSessionRow"]):has(> [class*="_scrollRegion"])`;
     const css = [
-      '/* Overall zoom. Applied to the document root so portals and overlays follow it. */',
-      `${scope} { zoom: var(--dsh-compact-ui-zoom, 1); }`,
+      '/* Overall zoom. Applied to body so the app root and its body portals follow it. */',
+      '/* The viewport-sized box is scaled up by the inverse factor so the zoomed result still fills the window. */',
+      `${scope} body {`,
+      '  zoom: var(--dsh-compact-ui-zoom, 1);',
+      '  width: var(--dsh-compact-ui-zoom-width, auto);',
+      '  height: var(--dsh-compact-ui-zoom-height, auto);',
+      '}',
+      '/* A hidden Session panel leaves its dock reserve behind under zoom; release it so the conversation stays centered. */',
+      `${scope}[data-dsh-compact-ui-zoomed="on"] [data-conversation-content][data-session-panel-reserve]:not(:has([data-session-panel])) { --dsh-chat-end-reserve: 0px; }`,
       '',
       '/* Sidebar spacing: row heights and gaps only. The rail and window chrome stay untouched. */',
       `${sidebarRoot} {`,
@@ -164,9 +171,18 @@ window.__ModuleLoader__.load({
 
     function applyRootState(root) {
       root.setAttribute('data-dsh-compact-ui', 'on');
+      if (state.zoom !== 1) root.setAttribute('data-dsh-compact-ui-zoomed', 'on');
+      else root.removeAttribute('data-dsh-compact-ui-zoomed');
       if (state.spacing) root.setAttribute('data-dsh-compact-spacing', 'on');
       else root.removeAttribute('data-dsh-compact-spacing');
       root.style.setProperty('--dsh-compact-ui-zoom', String(state.zoom));
+      if (state.zoom === 1) {
+        root.style.removeProperty('--dsh-compact-ui-zoom-width');
+        root.style.removeProperty('--dsh-compact-ui-zoom-height');
+      } else {
+        root.style.setProperty('--dsh-compact-ui-zoom-width', `${window.innerWidth / state.zoom}px`);
+        root.style.setProperty('--dsh-compact-ui-zoom-height', `${window.innerHeight / state.zoom}px`);
+      }
     }
 
     function SlidersIcon() {
@@ -200,12 +216,18 @@ window.__ModuleLoader__.load({
           style.setAttribute('data-dsh-compact-ui-style', '');
           style.textContent = css;
           document.head.appendChild(style);
+          const onResize = () => applyRootState(root);
+          window.addEventListener('resize', onResize);
           applyRootState(root);
           return () => {
+            window.removeEventListener('resize', onResize);
             style.remove();
             root.removeAttribute('data-dsh-compact-ui');
+            root.removeAttribute('data-dsh-compact-ui-zoomed');
             root.removeAttribute('data-dsh-compact-spacing');
             root.style.removeProperty('--dsh-compact-ui-zoom');
+            root.style.removeProperty('--dsh-compact-ui-zoom-width');
+            root.style.removeProperty('--dsh-compact-ui-zoom-height');
           };
         });
 

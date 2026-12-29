@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-compact-ui",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": true,
   "type": "module",
   "description": "Compress sidebar spacing and page whitespace, with compactness and overall zoom controls in the plugin's Plugins settings tab.",
